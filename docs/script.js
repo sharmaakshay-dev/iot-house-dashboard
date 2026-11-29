@@ -1,5 +1,5 @@
 // Set this to your deployed backend URL, without a trailing slash.
-const API_BASE_URL = "https://YOUR-CLOUD-RUN-URL";
+const API_BASE_URL = "https://iot-house-dashboard.onrender.com";
 const STORAGE_KEY = "iot-house-dashboard-blocks-v2";
 let blocks = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
 let editingId = null;

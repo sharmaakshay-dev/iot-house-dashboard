@@ -9,21 +9,20 @@
 <section id="authScreen" class="auth-screen">
   <div class="auth-card">
     <div class="brand auth-brand"><div class="brand-mark">⌂</div><div><b>IoT House</b><small>STUDENT IoT LAB</small></div></div>
-    <h1 id="authTitle">Welcome to IoT House</h1><p class="muted">Sign in to open your personal IoT dashboard.</p>
+    <h1 id="authTitle">Welcome to IoT House</h1><p class="muted">Enter your student username to open your personal IoT dashboard.</p>
     <form id="authForm">
-      <label>Email<input id="authEmail" type="email" autocomplete="email" required placeholder="student@example.com"></label>
-      <label>Password<input id="authPassword" type="password" minlength="6" autocomplete="current-password" required placeholder="At least 6 characters"></label>
-      <button id="authSubmit" class="primary full" type="submit">Sign in</button>
+      <label>Student username<input id="authUsername" type="text" minlength="3" maxlength="30" pattern="[A-Za-z0-9_-]+" autocomplete="username" required placeholder="e.g. aradhya_01"></label>
+      <button id="authSubmit" class="primary full" type="submit">Open dashboard</button>
     </form>
     <p id="authMessage" class="form-hint"></p>
-    <button id="authSwitch" class="text-button" type="button">New student? Create an account</button>
+    <p class="form-hint">Use the same username each time to open the same dashboard.</p>
   </div>
 </section>
 <div class="app" id="appShell" hidden>
   <aside class="sidebar"><div class="brand"><div class="brand-mark">⌂</div><div><b>IoT House</b><small>STUDENT IoT LAB</small></div></div><p class="side-label">WORKSPACE</p><div class="nav active">▦ &nbsp; My Dashboard</div><div class="side-note"><span class="dot"></span><div><b>Adafruit IO</b><small id="connectionLabel">Not connected</small></div></div><div class="sidebar-bottom">Your personal control panel<br><small>ESP32 · MQTT · Adafruit IO</small></div></aside>
   <main>
     <header class="topbar"><div class="mobile-brand"><span class="brand-mark">⌂</span><b>IoT House</b></div><span class="crumb">Workspace / My Dashboard</span><div class="top-right"><span class="cloud-pill"><i></i> CLOUD SAVED</span><button id="signOutBtn" class="secondary">Sign out</button></div></header>
-    <section class="intro"><div><p class="eyebrow">YOUR SMART SPACE</p><h1>My IoT Dashboard</h1><p class="muted">Your blocks are saved online and available on your other devices.</p></div><button class="primary" id="addBlockBtn">＋ Add block</button></section>
+    <section class="intro"><div><p class="eyebrow">YOUR SMART SPACE</p><h1>My IoT Dashboard</h1><p class="muted">Your blocks are saved online and available on your other devices. Anyone who knows your username can open this dashboard.</p></div><button class="primary" id="addBlockBtn">＋ Add block</button></section>
     <section class="notice"><b>First step:</b> Connect your own Adafruit IO account. Your key is encrypted by the backend and is never saved in this browser.</section>
     <section class="connect-card" id="connectCard"><div><h2>Connect Adafruit IO</h2><p class="muted">Use your own Adafruit IO username and Active Key. Find the key under Adafruit IO → My Key.</p></div><form id="adafruitForm" class="connect-form"><label>Adafruit IO username<input id="aioUsername" required autocomplete="username" placeholder="your_username"></label><label>Adafruit IO Active Key<input id="aioKey" required type="password" autocomplete="off" placeholder="aio_..."></label><button class="primary" type="submit">Connect account</button></form><p id="aioMessage" class="form-hint"></p></section>
     <section class="connected-card" id="connectedCard" hidden><div><b>Adafruit IO connected</b><p class="muted">Account: <span id="connectedUsername"></span></p></div><button id="changeAioBtn" class="secondary">Change account</button></section>

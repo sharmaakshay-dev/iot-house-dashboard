@@ -1,11 +1,9 @@
-// Set these two values from Supabase: Project URL and anon/public key.
+// Public API URL only. Student dashboards are identified by username.
+// No Supabase Auth keys are needed in the browser.
 const API_BASE_URL = "https://iot-house-dashboard.onrender.com";
-const SUPABASE_URL = "https://kotqsugwypnbsuyhzgrf.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_uRF96HK6QBWinVut5EpvRQ_br4pKWB_";
 
 const $ = id => document.getElementById(id);
-const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-let session = null, blocks = [], editingId = null, authMode = "signin", toastTimer;
+let studentUsername = "", blocks = [], editingId = null, toastTimer;
 const typeHints = {
   toggle: "Publishes the ON value when switched on and OFF value when switched off.",
   button: "Publishes the ON / press value each time the button is pressed.",
@@ -18,16 +16,34 @@ const typeHints = {
 function toast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),3500)}
 function showAuth(message=""){ $("authScreen").hidden=false;$("appShell").hidden=true;$("authMessage").textContent=message; }
 function showApp(){ $("authScreen").hidden=true;$("appShell").hidden=false; }
-function setAuthMode(mode){authMode=mode;$("authTitle").textContent=mode==="signin"?"Welcome to IoT House":"Create your student account";$("authSubmit").textContent=mode==="signin"?"Sign in":"Create account";$("authSwitch").textContent=mode==="signin"?"New student? Create an account":"Already registered? Sign in";$("authPassword").autocomplete=mode==="signin"?"current-password":"new-password";$("authMessage").textContent=""}
-$("authSwitch").onclick=()=>setAuthMode(authMode==="signin"?"signup":"signin");
-$("authForm").onsubmit=async e=>{e.preventDefault();const email=$("authEmail").value.trim(),password=$("authPassword").value;$("authSubmit").disabled=true;try{if(authMode==="signup"){const {data,error}=await supabaseClient.auth.signUp({email,password});if(error)throw error;if(!data.session){$("authMessage").textContent="Account created. Check your email for the verification link, then sign in.";return}session=data.session;await startApp()}else{const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});if(error)throw error;session=data.session;await startApp()}}catch(err){$("authMessage").textContent=err.message||"Could not sign in."}finally{$("authSubmit").disabled=false}};
-$("signOutBtn").onclick=async()=>{await supabaseClient.auth.signOut();session=null;blocks=[];showAuth("You have signed out.")};
-supabaseClient.auth.onAuthStateChange((_event,newSession)=>{session=newSession;if(!newSession)showAuth()});
-async function api(path,options={}){if(!API_BASE_URL.startsWith("https://")||API_BASE_URL.includes("YOUR-RENDER"))throw new Error("Set the Render backend URL in script.js.");if(!session?.access_token)throw new Error("Please sign in again.");const headers={...(options.headers||{}),Authorization:`Bearer ${session.access_token}`};const res=await fetch(API_BASE_URL+path,{...options,headers});const raw=await res.text();let data={};try{data=raw?JSON.parse(raw):{}}catch{}if(!res.ok)throw new Error(data.detail||raw||`HTTP ${res.status}`);return data}
-async function startApp(){if(!session)return;showApp();try{const data=await api("/dashboard");blocks=data.blocks||[];updateAioState(data);render()}catch(e){toast(e.message)}}
-function updateAioState(data){const connected=!!data.adafruit_connected;$("connectCard").hidden=connected;$("connectedCard").hidden=!connected;$("connectionLabel").textContent=connected?"Connected: "+data.adafruit_username:"Not connected";$("connectedUsername").textContent=data.adafruit_username||""}
-$("adafruitForm").onsubmit=async e=>{e.preventDefault();const btn=e.submitter;btn.disabled=true;$("aioMessage").textContent="Checking credentials…";try{const result=await api("/adafruit/connect",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:$("aioUsername").value.trim(),key:$("aioKey").value.trim()})});$("aioKey").value="";updateAioState({adafruit_connected:true,adafruit_username:result.username});$("aioMessage").textContent="Adafruit IO connected successfully.";toast("Adafruit IO connected")}catch(err){$("aioMessage").textContent=err.message}finally{btn.disabled=false}};
-$("changeAioBtn").onclick=()=>{$("connectedCard").hidden=true;$("connectCard").hidden=false;$("aioUsername").value="";$("aioKey").value=""};
+$("authForm").onsubmit=async e=>{
+  e.preventDefault();
+  const username=$("authUsername").value.trim().toLowerCase();
+  $("authSubmit").disabled=true;
+  try{
+    if(!/^[a-z0-9_-]{3,30}$/.test(username)) throw new Error("Use 3–30 characters: letters, numbers, _ or -.");
+    const res=await fetch(API_BASE_URL+"/students",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username})});
+    const data=await res.json();
+    if(!res.ok) throw new Error(data.detail||"Could not open dashboard.");
+    studentUsername=username;
+    await startApp();
+  }catch(err){$("authMessage").textContent=err.message||"Could not open dashboard."}
+  finally{$("authSubmit").disabled=false}
+};
+$("signOutBtn").onclick=()=>{studentUsername="";blocks=[];showAuth("You have left this dashboard.")};
+async function api(path,options={}){
+  if(!API_BASE_URL.startsWith("https://")||API_BASE_URL.includes("YOUR-RENDER"))throw new Error("Set the Render backend URL in script.js.");
+  if(!studentUsername)throw new Error("Enter your student username.");
+  const res=await fetch(API_BASE_URL+`/students/${encodeURIComponent(studentUsername)}`+path,{...options,headers:{...(options.headers||{})}});
+  const raw=await res.text();let data={};try{data=raw?JSON.parse(raw):{}}catch{}
+  if(!res.ok)throw new Error(data.detail||raw||`HTTP ${res.status}`);return data
+}
+async function startApp(){
+  if(!studentUsername)return;
+  showApp();
+  try{const data=await api("/dashboard");blocks=data.blocks||[];updateAioState(data);render()}
+  catch(e){toast(e.message);showAuth(e.message)}
+}
 async function saveBlocks(){await api("/dashboard",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({blocks})})}
 function openModal(block=null){editingId=block?.id||null;$("modalTitle").textContent=block?"Edit block":"Add a block";$("blockType").value=block?.type||"toggle";$("blockTitle").value=block?.title||"";$("feedKey").value=block?.feed||"";$("minValue").value=block?.min??0;$("maxValue").value=block?.max??100;$("onValue").value=block?.onValue??"ON";$("offValue").value=block?.offValue??"OFF";updateFormFields();$("modalBackdrop").hidden=false}
 function closeModal(){$("modalBackdrop").hidden=true}
@@ -46,4 +62,4 @@ function makeValue(b,w){const val=document.createElement("div");val.className="b
 function makeChart(b,w){const canvas=document.createElement("canvas");canvas.className="chart";canvas.width=520;canvas.height=130;w.body.append(canvas);const ctx=canvas.getContext("2d");return async()=>{const rows=await history(b.feed,30),nums=rows.map(x=>Number(x.value)).filter(Number.isFinite);ctx.clearRect(0,0,canvas.width,canvas.height);if(nums.length<2){ctx.fillStyle="#98a3b2";ctx.font="12px sans-serif";ctx.fillText("Waiting for numeric feed history",10,60);return}const min=Math.min(...nums),max=Math.max(...nums),span=(max-min)||1;ctx.beginPath();nums.forEach((n,i)=>{const x=8+i*(canvas.width-16)/(nums.length-1),y=canvas.height-12-((n-min)/span)*(canvas.height-24);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});ctx.strokeStyle="#5878f5";ctx.lineWidth=3;ctx.stroke()}}
 async function refreshReadWidget(b,w,parts){try{const row=await latest(b.feed),value=row?.value??"—";setStatus(w,"Updated");if(b.type==="gauge"){const n=Number(value);parts.val.textContent=Number.isFinite(n)?String(n):"—";const pct=Math.max(0,Math.min(100,(n-b.min)/(b.max-b.min)*100));parts.fill.style.width=pct+"%"}else if(b.type==="indicator"){parts.val.textContent=String(value);parts.dot.classList.toggle("active",!["0","off","false",""].includes(String(value).toLowerCase()))}else parts.val.textContent=String(value)}catch(e){setStatus(w,"Could not read feed",false);if(parts.val)parts.val.textContent="—"}}
 function render(){const root=$("blocks");root.innerHTML="";$("blockCount").textContent=`${blocks.length} BLOCK${blocks.length===1?"":"S"}`;if(!blocks.length){const empty=document.createElement("div");empty.className="empty";empty.innerHTML='<div class="empty-icon">▦</div><h3>Your dashboard is empty</h3><p>Add a toggle, button, slider, gauge, indicator, value or chart.</p><button class="primary" id="emptyAdd">＋ Add your first block</button>';root.append(empty);$("emptyAdd").onclick=()=>openModal();return}blocks.forEach(b=>{const w=widgetBase(b);root.append(w.el);if(b.type==="toggle")makeToggle(b,w);else if(b.type==="button")makeButton(b,w);else if(b.type==="slider")makeSlider(b,w);else if(b.type==="chart"){const refresh=makeChart(b,w);refresh().catch(e=>setStatus(w,e.message,false));setInterval(()=>refresh().catch(()=>{}),15000)}else{const parts=makeValue(b,w);refreshReadWidget(b,w,parts);setInterval(()=>refreshReadWidget(b,w,parts),10000)}})}
-(async()=>{if(SUPABASE_URL.includes("YOUR-PROJECT")||SUPABASE_ANON_KEY.includes("YOUR_SUPABASE")){showAuth("Setup required: add your Supabase Project URL and anon key in script.js.");return}const {data}=await supabaseClient.auth.getSession();session=data.session;if(session)await startApp();else showAuth()})();
+showAuth();

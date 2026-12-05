@@ -1,51 +1,44 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101827"><title>IoT House | Dashboard Builder</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101827">
+<title>IoT House | Student Dashboard</title><link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
-<div class="app">
-  <aside class="sidebar">
-    <div class="brand"><div class="brand-mark">⌂</div><div><b>IoT House</b><small>STUDENT IoT LAB</small></div></div>
-    <p class="side-label">WORKSPACE</p><div class="nav active">▦ &nbsp; Dashboard</div>
-    <div class="side-note"><span class="dot"></span><div><b>Adafruit IO</b><small>Feed-based widgets</small></div></div>
-    <div class="sidebar-bottom">Build your own control panel<br><small>ESP32 · MQTT · Adafruit IO</small></div>
-  </aside>
+<section id="authScreen" class="auth-screen">
+  <div class="auth-card">
+    <div class="brand auth-brand"><div class="brand-mark">⌂</div><div><b>IoT House</b><small>STUDENT IoT LAB</small></div></div>
+    <h1 id="authTitle">Welcome to IoT House</h1><p class="muted">Sign in to open your personal IoT dashboard.</p>
+    <form id="authForm">
+      <label>Email<input id="authEmail" type="email" autocomplete="email" required placeholder="student@example.com"></label>
+      <label>Password<input id="authPassword" type="password" minlength="6" autocomplete="current-password" required placeholder="At least 6 characters"></label>
+      <button id="authSubmit" class="primary full" type="submit">Sign in</button>
+    </form>
+    <p id="authMessage" class="form-hint"></p>
+    <button id="authSwitch" class="text-button" type="button">New student? Create an account</button>
+  </div>
+</section>
+<div class="app" id="appShell" hidden>
+  <aside class="sidebar"><div class="brand"><div class="brand-mark">⌂</div><div><b>IoT House</b><small>STUDENT IoT LAB</small></div></div><p class="side-label">WORKSPACE</p><div class="nav active">▦ &nbsp; My Dashboard</div><div class="side-note"><span class="dot"></span><div><b>Adafruit IO</b><small id="connectionLabel">Not connected</small></div></div><div class="sidebar-bottom">Your personal control panel<br><small>ESP32 · MQTT · Adafruit IO</small></div></aside>
   <main>
-    <header class="topbar"><div class="mobile-brand"><span class="brand-mark">⌂</span><b>IoT House</b></div><span class="crumb">Workspace / Dashboard</span><div class="top-right"><span class="cloud-pill"><i></i> ADAFRUIT IO</span><span class="avatar">IH</span></div></header>
-    <section class="intro">
-      <div><p class="eyebrow">YOUR SMART SPACE</p><h1>IoT House Dashboard</h1><p class="muted">Add the controls and sensor displays your project needs.</p></div>
-      <button class="primary" id="addBlockBtn">＋ Add block</button>
-    </section>
-    <section class="notice"><b>Before adding a block:</b> Create its feed in Adafruit IO first. Each block reads from or writes to one Adafruit IO feed.</section>
-    <section class="toolbar"><div><h2>Your blocks</h2><p class="muted small">Add, configure, arrange and remove widgets.</p></div><span id="blockCount" class="count">0 BLOCKS</span></section>
-    <section id="blocks" class="blocks"><div class="empty"><div class="empty-icon">▦</div><h3>Your dashboard is empty</h3><p>Add a toggle, button, slider, gauge, indicator, value or chart.</p><button class="primary" id="emptyAdd">＋ Add your first block</button></div></section>
-    <footer><span>IoT House · Student project</span><span>Powered by Adafruit IO feeds</span></footer>
+    <header class="topbar"><div class="mobile-brand"><span class="brand-mark">⌂</span><b>IoT House</b></div><span class="crumb">Workspace / My Dashboard</span><div class="top-right"><span class="cloud-pill"><i></i> CLOUD SAVED</span><button id="signOutBtn" class="secondary">Sign out</button></div></header>
+    <section class="intro"><div><p class="eyebrow">YOUR SMART SPACE</p><h1>My IoT Dashboard</h1><p class="muted">Your blocks are saved online and available on your other devices.</p></div><button class="primary" id="addBlockBtn">＋ Add block</button></section>
+    <section class="notice"><b>First step:</b> Connect your own Adafruit IO account. Your key is encrypted by the backend and is never saved in this browser.</section>
+    <section class="connect-card" id="connectCard"><div><h2>Connect Adafruit IO</h2><p class="muted">Use your own Adafruit IO username and Active Key. Find the key under Adafruit IO → My Key.</p></div><form id="adafruitForm" class="connect-form"><label>Adafruit IO username<input id="aioUsername" required autocomplete="username" placeholder="your_username"></label><label>Adafruit IO Active Key<input id="aioKey" required type="password" autocomplete="off" placeholder="aio_..."></label><button class="primary" type="submit">Connect account</button></form><p id="aioMessage" class="form-hint"></p></section>
+    <section class="connected-card" id="connectedCard" hidden><div><b>Adafruit IO connected</b><p class="muted">Account: <span id="connectedUsername"></span></p></div><button id="changeAioBtn" class="secondary">Change account</button></section>
+    <section class="toolbar"><div><h2>Your blocks</h2><p class="muted small">Add, configure and remove widgets. Changes sync to your account.</p></div><span id="blockCount" class="count">0 BLOCKS</span></section>
+    <section id="blocks" class="blocks"></section>
+    <footer><span>IoT House · Student project</span><span>Each student has a separate dashboard</span></footer>
   </main>
 </div>
-
-<div class="modal-backdrop" id="modalBackdrop" hidden>
-  <form class="modal" id="blockForm">
-    <div class="modal-head"><div><p class="eyebrow">DASHBOARD BUILDER</p><h2 id="modalTitle">Add a block</h2></div><button type="button" class="close" id="closeModal">×</button></div>
-    <label>Block type<select id="blockType" required>
-      <option value="toggle">Toggle switch — publish ON/OFF</option>
-      <option value="button">Momentary button — publish a value</option>
-      <option value="slider">Slider — publish a number</option>
-      <option value="gauge">Gauge — display latest number</option>
-      <option value="indicator">Indicator — display feed status/value</option>
-      <option value="value">Value — display latest feed value</option>
-      <option value="chart">Line chart — display feed history</option>
-    </select></label>
-    <label>Block title<input id="blockTitle" maxlength="32" placeholder="e.g. Living room light" required></label>
-    <label>Adafruit IO feed key<input id="feedKey" maxlength="64" placeholder="e.g. led-control" pattern="[A-Za-z0-9_-]+" required><small>Use the feed key, not the full topic. Example MQTT topic: username/feeds/led-control</small></label>
-    <div class="field-row" id="rangeFields"><label>Minimum<input id="minValue" type="number" value="0"></label><label>Maximum<input id="maxValue" type="number" value="100"></label></div>
-    <div class="field-row" id="buttonFields"><label>ON / press value<input id="onValue" value="ON"></label><label>OFF / release value<input id="offValue" value="OFF"></label></div>
-    <p class="form-hint" id="typeHint">Toggle publishes ON or OFF to the selected feed.</p>
-    <div class="modal-actions"><button type="button" class="secondary" id="cancelModal">Cancel</button><button type="submit" class="primary">Save block</button></div>
-  </form>
-</div>
+<div class="modal-backdrop" id="modalBackdrop" hidden><form class="modal" id="blockForm"><div class="modal-head"><div><p class="eyebrow">DASHBOARD BUILDER</p><h2 id="modalTitle">Add a block</h2></div><button type="button" class="close" id="closeModal">×</button></div>
+<label>Block type<select id="blockType" required><option value="toggle">Toggle switch — publish ON/OFF</option><option value="button">Momentary button — publish a value</option><option value="slider">Slider — publish a number</option><option value="gauge">Gauge — display latest number</option><option value="indicator">Indicator — display feed status/value</option><option value="value">Value — display latest feed value</option><option value="chart">Line chart — display feed history</option></select></label>
+<label>Block title<input id="blockTitle" maxlength="32" placeholder="e.g. Living room light" required></label>
+<label>Adafruit IO feed key<input id="feedKey" maxlength="64" placeholder="e.g. led-control" pattern="[A-Za-z0-9_-]+" required><small>Enter the feed key, not the full MQTT topic.</small></label>
+<div class="field-row" id="rangeFields"><label>Minimum<input id="minValue" type="number" value="0"></label><label>Maximum<input id="maxValue" type="number" value="100"></label></div>
+<div class="field-row" id="buttonFields"><label>ON / press value<input id="onValue" value="ON"></label><label>OFF value<input id="offValue" value="OFF"></label></div>
+<p class="form-hint" id="typeHint"></p><div class="modal-actions"><button type="button" class="secondary" id="cancelModal">Cancel</button><button type="submit" class="primary">Save block</button></div></form></div>
 <div id="toast" class="toast"></div>
 <script src="script.js"></script>
 </body></html>

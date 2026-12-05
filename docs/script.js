@@ -1,6 +1,6 @@
 // Set these two values from Supabase: Project URL and anon/public key.
 const API_BASE_URL = "https://iot-house-dashboard.onrender.com";
-const SUPABASE_URL = "https://kotgsugwynbnsuyhzgrf.supabase.co";
+const SUPABASE_URL = "https://kotqsugwypnbsuyhzgrf.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_uRF96HK6QBWinVut5EpvRQ_br4pKWB_";
 
 const $ = id => document.getElementById(id);

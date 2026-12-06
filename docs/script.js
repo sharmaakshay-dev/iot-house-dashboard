@@ -38,12 +38,39 @@ async function api(path,options={}){
   const raw=await res.text();let data={};try{data=raw?JSON.parse(raw):{}}catch{}
   if(!res.ok)throw new Error(data.detail||raw||`HTTP ${res.status}`);return data
 }
+function updateAioState(data){
+  const connected=Boolean(data.adafruit_connected);
+  $("connectCard").hidden=connected;
+  $("connectedCard").hidden=!connected;
+  $("connectedUsername").textContent=data.adafruit_username||"";
+}
 async function startApp(){
   if(!studentUsername)return;
   showApp();
   try{const data=await api("/dashboard");blocks=data.blocks||[];updateAioState(data);render()}
   catch(e){toast(e.message);showAuth(e.message)}
 }
+$("adafruitForm").onsubmit=async e=>{
+  e.preventDefault();
+  const username=$("aioUsername").value.trim();
+  const key=$("aioKey").value.trim();
+  const button=$("adafruitForm").querySelector('button[type="submit"]');
+  button.disabled=true;$("aioMessage").textContent="Connecting...";
+  try{
+    const data=await api("/adafruit/connect",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,key})});
+    updateAioState({adafruit_connected:true,adafruit_username:data.username||username});
+    $("aioKey").value="";$("aioMessage").textContent="Adafruit IO connected successfully.";
+    toast("Adafruit IO connected");
+  }catch(err){$("aioMessage").textContent=err.message;toast(err.message)}
+  finally{button.disabled=false}
+};
+$("changeAioBtn").onclick=async()=>{
+  try{await api("/adafruit/connect",{method:"DELETE"});
+    updateAioState({adafruit_connected:false});
+    $("aioMessage").textContent="";$("aioUsername").value="";$("aioKey").value="";
+    toast("Adafruit IO disconnected");
+  }catch(err){toast(err.message)}
+};
 async function saveBlocks(){await api("/dashboard",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({blocks})})}
 function openModal(block=null){editingId=block?.id||null;$("modalTitle").textContent=block?"Edit block":"Add a block";$("blockType").value=block?.type||"toggle";$("blockTitle").value=block?.title||"";$("feedKey").value=block?.feed||"";$("minValue").value=block?.min??0;$("maxValue").value=block?.max??100;$("onValue").value=block?.onValue??"ON";$("offValue").value=block?.offValue??"OFF";updateFormFields();$("modalBackdrop").hidden=false}
 function closeModal(){$("modalBackdrop").hidden=true}

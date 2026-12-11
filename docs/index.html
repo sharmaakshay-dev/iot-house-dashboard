@@ -1,43 +1,122 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101827">
-<title>IoT House | Student Dashboard</title><link rel="stylesheet" href="style.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>IoT House | Student Dashboard</title>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<section id="authScreen" class="auth-screen">
+
+<!-- Shown for a moment when we open a remembered student -->
+<section id="bootScreen" class="boot" hidden>
+  <div class="spinner"></div>
+  <p id="bootText">Loading your dashboard...</p>
+</section>
+
+<!-- Login: a username only -->
+<section id="authScreen" class="auth-screen" hidden>
   <div class="auth-card">
     <div class="brand auth-brand"><div class="brand-mark">⌂</div><div><b>IoT House</b><small>STUDENT IoT LAB</small></div></div>
-    <h1 id="authTitle">Welcome to IoT House</h1><p class="muted">Enter your student username to open your personal IoT dashboard.</p>
+    <h1>Welcome to IoT House</h1>
+    <p class="muted">Enter your student username to open your personal IoT dashboard.</p>
     <form id="authForm">
       <label>Student username<input id="authUsername" type="text" minlength="3" maxlength="30" pattern="[A-Za-z0-9_-]+" autocomplete="username" required placeholder="e.g. aradhya_01"></label>
       <button id="authSubmit" class="primary full" type="submit">Open dashboard</button>
     </form>
-    <p id="authMessage" class="form-hint"></p>
+    <p id="authMessage" class="form-hint" role="status"></p>
     <p class="form-hint">Use the same username each time to open the same dashboard.</p>
   </div>
 </section>
+
 <div class="app" id="appShell" hidden>
-  <aside class="sidebar"><div class="brand"><div class="brand-mark">⌂</div><div><b>IoT House</b><small>STUDENT IoT LAB</small></div></div><p class="side-label">WORKSPACE</p><div class="nav active">▦ &nbsp; My Dashboard</div><div class="side-note"><span class="dot"></span><div><b>Adafruit IO</b><small id="connectionLabel">Not connected</small></div></div><div class="sidebar-bottom">Your personal control panel<br><small>ESP32 · MQTT · Adafruit IO</small></div></aside>
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-mark">⌂</div><div><b>IoT House</b><small>STUDENT IoT LAB</small></div></div>
+    <p class="side-label">WORKSPACE</p>
+    <div class="nav active">▦ &nbsp; My Dashboard</div>
+    <div class="side-note"><span class="dot off" id="connectionDot"></span><div><b>Adafruit IO</b><small id="connectionLabel">Not connected</small></div></div>
+    <div class="sidebar-bottom">Your personal control panel<br><small>ESP32 · MQTT · Adafruit IO</small></div>
+  </aside>
   <main>
-    <header class="topbar"><div class="mobile-brand"><span class="brand-mark">⌂</span><b>IoT House</b></div><span class="crumb">Workspace / My Dashboard</span><div class="top-right"><span class="cloud-pill"><i></i> CLOUD SAVED</span><button id="signOutBtn" class="secondary">Sign out</button></div></header>
-    <section class="intro"><div><p class="eyebrow">YOUR SMART SPACE</p><h1>My IoT Dashboard</h1><p class="muted">Your blocks are saved online and available on your other devices. Anyone who knows your username can open this dashboard.</p></div><button class="primary" id="addBlockBtn">＋ Add block</button></section>
-    <section class="notice"><b>First step:</b> Connect your own Adafruit IO account. Your key is encrypted by the backend and is never saved in this browser.</section>
-    <section class="connect-card" id="connectCard"><div><h2>Connect Adafruit IO</h2><p class="muted">Use your own Adafruit IO username and Active Key. Find the key under Adafruit IO → My Key.</p></div><form id="adafruitForm" class="connect-form"><label>Adafruit IO username<input id="aioUsername" required autocomplete="username" placeholder="your_username"></label><label>Adafruit IO Active Key<input id="aioKey" required type="password" autocomplete="off" placeholder="aio_..."></label><button class="primary" type="submit">Connect account</button></form><p id="aioMessage" class="form-hint"></p></section>
-    <section class="connected-card" id="connectedCard" hidden><div><b>Adafruit IO connected</b><p class="muted">Account: <span id="connectedUsername"></span></p></div><button id="changeAioBtn" class="secondary">Change account</button></section>
-    <section class="toolbar"><div><h2>Your blocks</h2><p class="muted small">Add, configure and remove widgets. Changes sync to your account.</p></div><span id="blockCount" class="count">0 BLOCKS</span></section>
-    <section id="blocks" class="blocks"></section>
-    <footer><span>IoT House · Student project</span><span>Each student has a separate dashboard</span></footer>
+    <header class="topbar">
+      <div class="mobile-brand"><span class="brand-mark">⌂</span><b>IoT House</b></div>
+      <span class="crumb">Workspace / My Dashboard</span>
+      <div class="top-right">
+        <span class="who" title="You are signed in as this student"><span class="avatar" id="whoInitial">?</span><span id="whoName"></span></span>
+        <button id="signOutBtn" class="secondary">Sign out</button>
+      </div>
+    </header>
+
+    <section class="intro">
+      <div><p class="eyebrow">YOUR SMART SPACE</p><h1>My IoT Dashboard</h1></div>
+      <div class="intro-actions">
+        <button class="secondary" id="voiceBtn">🎤 Voice</button>
+        <button class="secondary" id="faceBtn">📷 Face door</button>
+        <button class="primary" id="addBlockBtn">＋ Add block</button>
+      </div>
+    </section>
+
+    <section class="toolbar">
+      <div><h2>Your blocks</h2><p class="muted small">Add, change and remove blocks. Your changes are saved to your account.</p></div>
+      <div class="toolbar-right"><button id="refreshBtn" class="secondary small-btn" title="Read every feed again">↻ Refresh</button><span id="blockCount" class="count">0 BLOCKS</span></div>
+    </section>
+    <section id="blocks" class="blocks" aria-live="polite"></section>
+
+    <section class="account-settings">
+      <section class="notice"><b>First step:</b> Connect your own Adafruit IO account. Your key is encrypted by the backend and is never saved in this browser.</section>
+      <section class="connect-card" id="connectCard"><div><h2>Connect Adafruit IO</h2><p class="muted">Use your own Adafruit IO username and Active Key. Find the key under Adafruit IO → My Key.</p></div><form id="adafruitForm" class="connect-form"><label>Adafruit IO username<input id="aioUsername" required autocomplete="username" placeholder="your_username"></label><label>Adafruit IO Active Key<input id="aioKey" required type="password" autocomplete="off" placeholder="aio_..."></label><button class="primary" type="submit">Connect account</button></form><p id="aioMessage" class="form-hint" role="status"></p></section>
+      <section class="connected-card" id="connectedCard" hidden><div><b>Adafruit IO connected</b><p class="muted">Account: <span id="connectedUsername"></span></p></div><button id="changeAioBtn" class="secondary">Change account</button></section>
+    </section>
   </main>
 </div>
-<div class="modal-backdrop" id="modalBackdrop" hidden><form class="modal" id="blockForm"><div class="modal-head"><div><p class="eyebrow">DASHBOARD BUILDER</p><h2 id="modalTitle">Add a block</h2></div><button type="button" class="close" id="closeModal">×</button></div>
-<label>Block type<select id="blockType" required><option value="toggle">Toggle switch — publish ON/OFF</option><option value="button">Momentary button — publish a value</option><option value="slider">Slider — publish a number</option><option value="gauge">Gauge — display latest number</option><option value="indicator">Indicator — display feed status/value</option><option value="value">Value — display latest feed value</option><option value="chart">Line chart — display feed history</option></select></label>
-<label>Block title<input id="blockTitle" maxlength="32" placeholder="e.g. Living room light" required></label>
-<label>Adafruit IO feed key<input id="feedKey" maxlength="64" placeholder="e.g. led-control" pattern="[A-Za-z0-9_-]+" required><small>Enter the feed key, not the full MQTT topic.</small></label>
-<div class="field-row" id="rangeFields"><label>Minimum<input id="minValue" type="number" value="0"></label><label>Maximum<input id="maxValue" type="number" value="100"></label></div>
-<div class="field-row" id="buttonFields"><label>ON / press value<input id="onValue" value="ON"></label><label>OFF value<input id="offValue" value="OFF"></label></div>
-<p class="form-hint" id="typeHint"></p><div class="modal-actions"><button type="button" class="secondary" id="cancelModal">Cancel</button><button type="submit" class="primary">Save block</button></div></form></div>
-<div id="toast" class="toast"></div>
+
+<!-- Add / edit a block -->
+<div class="modal-backdrop" id="modalBackdrop" hidden>
+<form class="modal" id="blockForm">
+  <div class="modal-head"><div><p class="eyebrow">DASHBOARD BUILDER</p><h2 id="modalTitle">Add a block</h2></div><button type="button" class="close" id="closeModal" aria-label="Close">×</button></div>
+  <label>Block type<select id="blockType" required><option value="toggle">Toggle switch — publish ON/OFF</option><option value="button">Momentary button — publish a value</option><option value="slider">Slider — publish a number</option><option value="gauge">Gauge — display latest number</option><option value="indicator">Indicator — display feed status/value</option><option value="value">Value — display latest feed value</option><option value="chart">Line chart — display feed history</option></select></label>
+  <label>Block title<input id="blockTitle" maxlength="32" placeholder="e.g. Living room light" required></label>
+  <label>Adafruit IO feed key<input id="feedKey" maxlength="64" placeholder="e.g. led-control" pattern="[A-Za-z0-9_-]+" required><small>Enter the feed key, not the full MQTT topic.</small></label>
+  <div class="field-row" id="rangeFields"><label>Minimum<input id="minValue" type="number" value="0"></label><label>Maximum<input id="maxValue" type="number" value="100"></label></div>
+  <div class="field-row" id="buttonFields"><label>ON / press value<input id="onValue" value="ON"></label><label>OFF value<input id="offValue" value="OFF"></label></div>
+  <p class="form-hint" id="typeHint"></p>
+  <div class="modal-actions"><button type="button" class="secondary" id="cancelModal">Cancel</button><button type="submit" class="primary" id="saveBlockBtn">Save block</button></div>
+</form>
+</div>
+
+<!-- Voice control -->
+<div class="modal-backdrop" id="voiceBackdrop" hidden>
+<div class="modal" role="dialog" aria-labelledby="voiceTitle">
+  <div class="modal-head"><div><p class="eyebrow">VOICE CONTROL</p><h2 id="voiceTitle">Talk to your house</h2></div><button type="button" class="close" id="closeVoice" aria-label="Close">×</button></div>
+  <div class="voice-stage">
+    <button id="voiceMic" class="mic" type="button" aria-label="Start listening">🎤</button>
+    <p id="voiceStatus" class="voice-status" role="status">Press the microphone, then say a command.</p>
+    <p id="voiceHeard" class="voice-heard"></p>
+  </div>
+  <p class="form-hint"><b>You can say:</b></p>
+  <ul id="voiceHelp" class="voice-help"></ul>
+  <p class="form-hint">Your browser turns your voice into words. In Chrome and Edge, it sends your voice to an online service (Google or Microsoft) to do this. The dashboard only gets the words. It does not keep your voice.</p>
+</div>
+</div>
+
+<!-- Face door (a demo) -->
+<div class="modal-backdrop" id="faceBackdrop" hidden>
+<div class="modal" role="dialog" aria-labelledby="faceTitle">
+  <div class="modal-head"><div><p class="eyebrow">FACE DOOR · DEMO</p><h2 id="faceTitle">Open the door with your face</h2></div><button type="button" class="close" id="closeFace" aria-label="Close">×</button></div>
+  <label class="face-pick">Which block opens the door?<select id="faceBlock"></select></label>
+  <div class="face-video-wrap"><video id="faceVideo" playsinline muted></video><div id="faceOverlay" class="face-overlay">Camera is off</div></div>
+  <p id="faceStatus" class="voice-status" role="status">Step 1: Teach the computer your face.</p>
+  <div class="modal-actions face-actions">
+    <button type="button" class="secondary" id="faceForget" hidden>Forget my face</button>
+    <button type="button" class="secondary" id="faceTeach">1. Teach my face</button>
+    <button type="button" class="primary" id="faceWatch">2. Start watching</button>
+  </div>
+  <p class="form-hint"><b>This is a demo, not a real lock.</b> A photo of you could fool it. Your face picture is never uploaded or saved. The computer keeps only a list of numbers about your face, on this computer only. Press "Forget my face" to delete it.</p>
+</div>
+</div>
+
+<div id="toast" class="toast" role="status"></div>
 <script src="script.js"></script>
-</body></html>
+</body>
+</html>

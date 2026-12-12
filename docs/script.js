@@ -315,6 +315,7 @@ function buildToggle(b, w) {
   function show(v) {
     on = v; btn.classList.toggle("on", v); btn.setAttribute("aria-checked", String(v));
     w.el.classList.toggle("is-on", v); state.textContent = v ? "ON" : "OFF";
+    sub.textContent = "Tap to switch";
   }
   async function set(next) {
     if (busy) return false;
@@ -333,8 +334,13 @@ function buildToggle(b, w) {
     w.status("Fetching...");
     const row = await latest(b.feed);
     if (!row) { w.status("No data yet", true); return; }
-    const s = stateOf(row.value, b);
-    if (s !== null) show(s);
+    if (String(row.value).trim().toLowerCase() === "auto") {
+      // The house says: nobody is overriding. A sensor decides (for example the light sensor).
+      show(false); state.textContent = "AUTO"; sub.textContent = "A sensor decides. Tap to force ON.";
+    } else {
+      const s = stateOf(row.value, b);
+      if (s !== null) show(s);
+    }
     w.status("Updated", true); w.stamp();
   };
 }
